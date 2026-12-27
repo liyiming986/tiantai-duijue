@@ -9,7 +9,18 @@ function guardStep(p,dt){
  }else if(p.guardDelay>0)p.guardDelay=Math.max(0,p.guardDelay-dt);
  else p.guardHP=Math.min((p.guardLimit||GUARD.max),p.guardHP+GUARD.regen*dt);
 }
+function inputLocked(p){
+ return p.pin||p.freeze||p.ban||p.stamp||p.broken||p.tower&&p.cuffed;
+}
+// 只中断本人尚未完成的动作，场上已有的投射物继续结算。
+function interruptActions(p){
+ p.action=p.review=p.choice=null;p.buffer=p.route='';p.inputs.length=0;
+ p.pending=p.guard=p.choosing=false;
+ p.stamp=p.block=p.guardTime=p.speed=p.dx=p.life=p.riposte=0;
+ endChain(p);
+}
 function takeDamage(p,amount,guarded=false,execute=false){
+ if(!p.i&&Q?.fight?.protect>0)return 0;
  const attacker=players[1-p.i];
  const scaled=p.tower?towerDamage(p,amount):Q?.fight?caseScale(p,amount,(attacker.form==='dark'?3:1)*(p.form==='dark'?1.5:1)):amount*(attacker.form==='dark'?3:1)*(p.form==='dark'?1.5:1);
  const remaining=absorbShield(p,scaled);
@@ -68,22 +79,23 @@ function advance(p,o,dt){
   p.age+=dt*(p.bear>0?LU.speed:1)*(p.slow>0?.7:1)*(p.dome>0?DOME.speed:1);
   if(p.age>=moveFor(p).total){p.action=null;p.age=0}
  }
- const locked=p.ban||p.stamp||p.tower&&(p.cuffed||p.pin);
- if((tap(4)||tap(5))&&!p.cuffed&&!p.broken&&!locked){
+ const locked=inputLocked(p);
+ // 普通对战被捕后不能出招，但仍能移动和防守。
+ if(!locked&&!p.cuffed&&(tap(4)||tap(5))){
   p.buffer=tap(5)?'kick':'punch';p.life=.18;
- }else if(!p.buffer&&p.inputs.length){
+ }else if(!locked&&!p.cuffed&&!p.buffer&&p.inputs.length){
   p.buffer=p.inputs.shift();p.life=.18;
  }
- if(p.action==='kick'&&p.route==='JJK'&&p.confirm&&tap(2)&&!p.y&&!p.stun&&!p.freeze&&!p.broken){
+ if(p.action==='kick'&&p.route==='JJK'&&p.confirm&&tap(2)&&!p.y&&!p.stun&&!locked){
   p.action=null;p.vy=805;p.land=0;dust(p);sound('jump');
  }
- const free=!p.action&&!p.stun&&!p.block&&!p.freeze&&!p.broken&&!locked;
+ const free=!p.action&&!p.stun&&!p.block&&!locked;
  p.guard=(free&&down(3)&&p.y===0&&p.vy===0)||p.block>0;
  p.guardTime=p.guard?p.guardTime+dt:0;
  if(free&&!p.guard&&tap(2)&&p.y===0&&p.vy===0){
   p.vy=1025;p.land=0;dust(p);sound('jump')
  }
- const cancel=p.confirm&&!p.stun&&!p.freeze&&!p.broken&&(
+ const cancel=p.confirm&&!p.stun&&!locked&&(
   (p.action==='punch'&&p.route==='J'&&p.age>=.15)||
   (p.action==='hook'&&p.route==='JJ'&&p.age>=.18));
  const counter=free&&p.guard&&p.riposte>0&&p.buffer==='punch'&&!p.ride;
@@ -99,6 +111,8 @@ function advance(p,o,dt){
   }else if(m==='punch')route='J';
   if(report&&basicMoves.has(m))report[p.i].attempts++;
   p.route=route;p.action=m;p.hit=p.confirm=false;p.age=p.riposte=0;
+  // 记录起手状态，防止已充能的拳腿在缝纫机消失后命中时再扣血。
+  if(p.tower&&p.pig)p.sewStrike=!!p.sew;
   if(p.sew&&(m==='punch'||m==='kick'||m==='hook'))sewCharge(p);
   if(m==='bolt')tone(530,740,.09,.10,'triangle');
   else{

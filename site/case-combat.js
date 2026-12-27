@@ -55,15 +55,16 @@ function storeHero(){
 }
 function caseReplace(){
  const f=Q.fight;
- storeHero();
  const backup=f.reserve;
  const id=backup?.id??f.line.find(n=>member(n).hp>0&&!f.used.includes(n));
  if(id==null)return false;
+ storeHero();
  picks[0]=id;names[0]=roster[id].name;
  const p=players[0]=fighter(0);
  prepareHero(p);
  if(backup){
   p.specialSpent=backup.spent;p.form=backup.form;p.revive=backup.revive;p.shieldClock=backup.shieldClock;
+  p.shield=backup.shield;p.shieldTicks=backup.shieldTicks;p.extra=backup.extra;p.reviewLock=backup.reviewLock;
   f.reserve=null;
  }
  p.x=players[1].x>720?350:1090;p.face=p.x<players[1].x?1:-1;
@@ -90,7 +91,6 @@ function caseResult(){
 function caseScale(p,amount,mult){
  const [a,b]=players;
  if(!p.i){
-  if(Q.fight.protect>0)return 0;
   return amount*mult*(hasRelic(0)?.85:1)*(b.boss&&hasProof(4)?.9:1)*(b.boss?[0,1.15,1.3,1.5][Q.fight.phase]:1);
  }
  const plus=(hasRelic(1)?.15:0)+(hasBoost(1)?.08:0)+(hasBoost(4)&&a.hp<.3*a.cap?.25:0)
@@ -109,7 +109,7 @@ function caseHit(p,damage){
 }
 function caseControl(b,seconds){
  if(b.ban||b.freeze||Q.fight.resist>0)return false;
- b.freeze=seconds;b.action=null;b.guard=false;b.buffer='';b.inputs.length=0;
+ interruptActions(b);b.freeze=seconds;
  Q.fight.resist=seconds+2;return true;
 }
 const caseShortcuts={KeyU:'aid',KeyI:'lock',KeyO:'eat',KeyY:'throw',KeyH:'pass',KeyB:'swap'};
@@ -124,11 +124,12 @@ function caseSkill(action,source=0){
   if(source!==f.turn||window.NETROLE==='host'&&!window.NETPEER)return;
   f.turn=1-f.turn;clearKeys();note(p,'交给 '+(f.turn+1)+'P',1);
  }else if(action==='swap'){
-  if(source!==f.turn||f.boss||f.swap||p.stun||p.ban||p.pin||p.dash||p.y||p.action||p.freeze)return;
+  if(source!==f.turn||f.boss||f.swap||p.stun||inputLocked(p)||p.dash||p.y||p.action||p.arr||p.block||p.cuffed)return;
   if(!caseReplace())return;
   f.swap=true;
   // 主动换下保留存活者，替补阵亡后仍可回场，但不刷新必杀。
-  f.reserve={id:p.role,spent:p.specialSpent,form:p.form,revive:p.revive,shieldClock:p.shieldClock};
+  f.reserve={id:p.role,spent:p.specialSpent,form:p.form,revive:p.revive,shieldClock:p.shieldClock,
+   shield:p.shield,shieldTicks:p.shieldTicks,extra:p.extra,reviewLock:p.reviewLock};
  }else if(action==='lock'){
   if(!hasRelic(3)||f.lock||!caseControl(b,1.5))return;
   f.lock=30;note(b,'挂坠盒 · 禁锢',1.5);

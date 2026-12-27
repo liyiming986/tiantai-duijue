@@ -13,7 +13,7 @@ const towerSkills=[
  '护罩 6 秒，弹开对手并拦截远程攻击',
  '发射器持续 10 秒，随后被拘留 3 秒，期间减伤 50%',
  '冲撞 100 伤害，冲刺途中免控',
- '每 10 秒吸血，缝纫机持续 12 秒，最多束缚两次',
+ '每 10 秒吸血。缝纫机持续 12 秒，拳腿不扣血，地面出招充 6 点，最多束缚两次',
  '三发脉冲共 70 伤害，末发获得星盾',
  '立即回复 10%，8 秒内勾拳或腿命中最多再回三次 4%',
  '连招、变招、完美格挡或破防积攒 50 违规值，封禁 2 秒，首领 1 秒'
@@ -66,7 +66,23 @@ const towerPick=list=>list[Math.floor(Math.random()*list.length)];
 const towerCount=id=>tower.cards[id]||0;
 const towerLimit=f=>f<=10?1:f<=30?2:f<=50?3:Infinity;
 function towerRead(key){
- try{return JSON.parse(localStorage.getItem(key))}catch{return null}
+ try{
+  const s=JSON.parse(localStorage.getItem(key));
+  if(!s||typeof s!=='object'||Array.isArray(s))return null;
+  if(key===towerBest)return Object.values(s).every(Number.isSafeInteger)?s:null;
+  const n=s.node,role=i=>Number.isInteger(i)&&!!roster[i];
+  if(!role(s.hero)||!role(n?.enemy)||!Number.isSafeInteger(s.floor)||s.floor<1||
+     !['ready','shop','event','reward','retry','won'].includes(s.page))return null;
+  if(![s.hp,s.max,s.cash,s.energy,s.shield,s.refresh,n.hp].every(v=>Number.isFinite(v)&&v>=0)||
+     !s.max||!n.hp||s.hp>s.max||(!s.hp&&s.page!=='retry'))return null;
+  if(!Array.isArray(n.traits)||!n.traits.every(k=>Object.hasOwn(towerTraits,k))||
+     !Number.isInteger(n.event)||!towerEvents[n.event]||!Array.isArray(s.bought))return null;
+  if(!s.cards||typeof s.cards!=='object'||Array.isArray(s.cards)||
+     !Object.entries(s.cards).every(([k,v])=>Object.hasOwn(towerCards,k)&&Number.isSafeInteger(v)&&v>=0))return null;
+  if(s.page==='reward'&&(!Array.isArray(s.options)||!s.options.length||
+     !s.options.every(k=>k==='recover'||k==='reserve'||Object.hasOwn(towerCards,k))))return null;
+  return s;
+ }catch{return null}
 }
 function towerWrite(key,data){
  try{localStorage.setItem(key,JSON.stringify(data));towerError=false}catch{towerError=true}
@@ -75,6 +91,7 @@ function towerSave(){
  towerWrite(towerSlot,tower.page==='end'?null:tower);
 }
 function towerMenu(page){
+ if(page==='pick')tower.best=towerRead(towerBest)||{};
  tower.page=page;towerFocus=0;towerButtons=[];phase='tower';paused=false;clearKeys();
  if(tower.hero!=null)towerSave();
 }

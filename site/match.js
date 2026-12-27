@@ -25,7 +25,7 @@ function pressKey(code){
  if((Q||tower)&&!fightKeys(0).includes(code))return;
  const p=players.find(q=>fightKeys(q.i)[4]===code||fightKeys(q.i)[5]===code);
  if(!p){pressed.add(code);return}
- if(p.inputs.length<3&&!p.cuffed&&!p.broken&&!p.dash&&!p.pin&&!players.some(q=>q.cast))
+ if(p.inputs.length<3&&!p.cuffed&&!inputLocked(p)&&!p.dash&&!players.some(q=>q.cast))
   p.inputs.push(fightKeys(p.i)[4]===code?'punch':'kick');
 }
 function clearKeys(){
@@ -132,7 +132,7 @@ function update(dt){
  if(Q?.fight?.cast){aiKeys=[];aiTap=[]}
  else if(bot)planOpponent(dt);
  // 两人同帧按键时同种特写一起演出，不同特写排队，技能都能生效。
- const waiting=players.filter(p=>p.pending&&!p.y&&p.vy<=0);
+ const waiting=players.filter(p=>p.pending&&!p.cuffed&&!inputLocked(p)&&!p.y&&p.vy<=0);
  const banner=(waiting.some(p=>p.yaru)?waiting.find(p=>p.lu):null)||waiting.find(p=>!p.dragon&&!p.fish&&!p.claude);
  // 镜像对战同帧发动，先准备暗形态的保命，再由光形态结算斩杀。
  if(waiting.length===2&&waiting.every(p=>p.yaru))waiting.sort((a,b)=>a.hp-b.hp);
