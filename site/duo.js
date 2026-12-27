@@ -80,10 +80,9 @@ function issueBan(p,o){
  if(report)report[p.i].bans++;
  p.cast=REVIEW.cut;
  p.reviewLock=REVIEW.duration+REVIEW.cooldown;
- o.ban=o.chief?120:REVIEW.duration;o.pending=false;
+ interruptActions(o);o.ban=o.chief?120:REVIEW.duration;
  if(p.tower)p.reviewLock=o.ban+(o.chief?1200:720);
- o.action=o.review=null;o.buffer='';o.guard=false;
- o.block=o.guardTime=o.speed=o.dx=o.life=o.riposte=o.noteT=0;endChain(o);o.inputs.length=0;
+ o.noteT=0;
  shake=13;sparks(o.x,ground-o.y-150,'#ff6855',24,'ring',p.face);
  duoSound(false);
 }
@@ -104,7 +103,6 @@ function duoStep(){
   }
  }
  for(const p of hits)issueBan(p,players[1-p.i]);
- for(const p of hits)players[1-p.i].stamp=0;
 }
 function duoPreview(p,o,t){
  duoStep();

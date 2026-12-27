@@ -100,7 +100,7 @@ function drawTower(){
   towerButton(378,617,684,68,'返回首页','',towerExit);
  }else if(t.page==='pick'){
   towerHeading('选择挑战者');
-  const best=towerRead(towerBest)||{};
+  const best=t.best;
   roster.forEach((r,i)=>towerButton(55+i%4*335,219+Math.floor(i/4)*132,320,116,r.name,
    '最高通过 '+(best[i]||0)+' 层',()=>{t.selected=i;towerMenu('confirm')},qBlue,false,i));
   towerLine(towerSkills[towerFocus]||'选择角色查看无尽专属技能',664,qBlue);

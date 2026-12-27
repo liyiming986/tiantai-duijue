@@ -13,7 +13,13 @@ function shuffled(a){
 function caseSave(){
  try{
   const s=JSON.parse(localStorage.getItem(caseSlot));
-  if(s?.version===1&&s.run?.team?.length&&s.checkpoint)return s;
+  const valid=r=>r&&Number.isInteger(r.chapter)&&caseTitles[r.chapter]&&[0,1,2].includes(caseTier(r))&&
+   ['team','bag','relic','proof','boost','route','path','log','seen','medals','done','visits'].every(k=>Array.isArray(r[k]))&&
+   r.team.length&&r.team.every(m=>Number.isInteger(m?.id)&&roster[m.id]&&Number.isFinite(m.hp)&&Number.isFinite(m.power))&&
+   (r.page!=='talk'||Array.isArray(caseLines[r.scene]?.[r.line]))&&
+   (r.page!=='map'||Array.isArray(r.route[r.stage])&&r.route[r.stage].length&&r.route[r.stage].every(id=>Array.isArray(caseNodes[id])))&&
+   (r.page!=='prep'||Array.isArray(r.order)&&r.order.length&&r.order.every(id=>r.team.some(m=>m.id===id)));
+  if(s?.version===1&&valid(s.run)&&valid(s.checkpoint))return s;
  }catch{}
  return null;
 }
@@ -175,7 +181,10 @@ function endCase(id){
   localStorage.setItem(caseSlot+'.album',JSON.stringify(list));
  }catch{}
 }
-function caseAlbum(){try{return JSON.parse(localStorage.getItem(caseSlot+'.album'))||[]}catch{return []}}
+function caseAlbum(){
+ try{const list=JSON.parse(localStorage.getItem(caseSlot+'.album'));return Array.isArray(list)?list:[]}
+ catch{return []}
+}
 function caseWin(){
  const k=Q.node,f=Q.fight,player=players[0];
  if(k!=='revive'){Q.wins++;Q.money+=k==='elite'?25:15}

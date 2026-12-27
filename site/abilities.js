@@ -26,7 +26,7 @@ function beginSew(p){
  sound('boom');tone(180,90,.5,.3,'sawtooth');
 }
 function sewCharge(p){
- if(!p.sew)return;
+ if(!p.sew||(p.tower&&p.pins>=2))return;
  if(players[1-p.i].pin>0){note(p,'对方被控，无法充能',.6);return}
 
  p.sew.chg=Math.min(SEW.need,p.sew.chg+SEW.charge);
@@ -35,8 +35,8 @@ function sewCharge(p){
   p.sew.chg-=SEW.need;
   const o=players[1-p.i];
   if(o.dash){note(o,'免控',.35);return}
-  if(p.tower&&++p.pins>2)return;
-  o.pin=p.tower?3:SEW.pin;o.slow=SEW.slow;o.action=null;o.buffer='';o.speed=0;o.dx=0;
+  if(p.tower)p.pins++;
+  interruptActions(o);o.pin=p.tower?3:SEW.pin;o.slow=SEW.slow;
   o.dot=0;
   note(o,'天中校服！',1.4);
   sparks(o.x,ground-150,'#5aa8ff',30,'ring',o.face);
@@ -136,10 +136,10 @@ function resolveProjectiles(events){
 
 function requestSpecial(p){
  if(p.tower&&(p.cd>0||p.pin||p.rocket||p.arr||p.sew)){if(!p.i)note(p,'冷却中');return}
- if(p.broken>0||p.ban||p.stamp||p.reviewLock)return;
+ if(p.cuffed){note(p,'已被逮捕');sound('low');return}
+ if(!p.hp||inputLocked(p)||p.reviewLock)return;
  if(p.fish&&p.hp>=caseMax(p)&&!training){note(p,'已经吃撑了');return}
  if(training&&practice.repeatSpecial&&(p.rocket||p.arr))return;
- if(p.cuffed){note(p,'已被逮捕');sound('low');return}
  if(p.pending||p.cast||p.action==='wave')return;
  if(p.specialSpent){note(p,'本回合必杀已用');sound('low');return}
  if(buffed(p)){note(p,'技能生效中');return}
@@ -247,7 +247,15 @@ function rocketStep(p,dt){
  if(r.t>=QIN.life)endQin(p);
 }
 function endQin(p){
- if(p.tower){p.rocket=null;if(!p.signature){p.cuffed=true;p.detain=3;p.action=null;note(p,'拘留 3 秒',1)}return}
+ if(p.tower){
+  p.rocket=null;
+  if(p.signature)return;
+  interruptActions(p);p.cuffed=true;p.detain=3;
+  // 已离开发射器的弹药继续飞行。未发射的场地技在获释后重新预警。
+  if(p.chief&&p.warning>0){p.warning=0;p.nextSkill=0}
+  note(p,'拘留 3 秒',1);
+  return;
+ }
  if(p.arr)return;
  const dir=p.x<W/2?1:-1;
  p.arr={t:0,fromX:p.x,carX:clamp(p.x+dir*330,300,W-300),carFrom:clamp(p.x+dir*330,300,W-300)+dir*(W+320)};
@@ -260,7 +268,7 @@ function arrestStep(p,dt){
  if(!p.arr)return;
  const A=p.arr;A.t+=dt;
  if(A.t>=2.0&&!p.cuffed){
-  p.cuffed=true;
+  interruptActions(p);p.cuffed=true;
   note(p,'已被逮捕',1.2);
   sparks(p.x,ground-150,'#5a7cff',22,'ring',p.face);
   tone(520,180,.42,.2,'square');
@@ -316,7 +324,7 @@ function statusStep(p){
  if(p.shieldTicks>0&&--p.shieldTicks===0)p.shield=0;
  if(p.bear>0)bearStep(p);
  if(p.rocket)rocketStep(p,step);
- if(p.pig&&!p.boss){barsStep(p,step)}
+ if(p.pig&&!p.boss&&p.hp>0)barsStep(p,step);
  if(p.pin>0)pinStep(p,step);
  if(p.arr)arrestStep(p,step);
  if(p.dash)motorFinish(p);
@@ -326,11 +334,11 @@ function statusStep(p){
   if(p.tower&&o.hp>0&&p.hp>0){
    const n=takeDamage(o,Math.min(40,o.cap*.03));
    if(n)towerHeal(p,Math.min(30,p.cap*.04));
-  }else if(!p.tower&&ok&&o.hp>0){
+  }else if(!p.tower&&ok&&o.hp>0&&p.hp>0){
    const drain=takeDamage(o,20);
-   const _heal=Math.round(p.hp*.2);
-   recordHeal(p,Math.min(MAX_HP-p.hp,_heal));
-   p.hp=Math.min(MAX_HP,p.hp+_heal);
+   const _heal=Math.min(caseMax(p)-p.hp,Math.round(p.hp*.2));
+   recordHeal(p,_heal);
+   p.hp+=_heal;
    note(p,'吸血 -'+drain+'  +'+_heal,1.1);
    note(o,drain?'被吸血 -'+drain:o.bear?'保留 1 血':'星盾吸收',1.1);
    sparks(o.x,ground-o.y-150,'#ff4d6d',22,'ring',p.face);

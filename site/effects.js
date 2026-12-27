@@ -483,7 +483,7 @@ function sewStatus(p){
  rect(x+5,y+43,Math.ceil(395*clamp(p.sew.chg/SEW.need,0,1)),4,'#ffd75a');
  rect(x+15,y+17,29,17,'#ffd75a');rect(x+21,y+9,17,29,'#ffd75a');rect(x+25,y+15,9,17,'#3d2f10');
  text('缝纫机 '+Math.floor(p.sew.chg)+'/'+SEW.need,x+52,y+20,21,'#ffe078',2,'left',1);
- text(p.tower?'剩余 '+Math.ceil(p.sewTime)+' 秒':'出拳充能 +7',x+250,y+20,19,paper,2,'left');
+ text(p.tower?(p.pins>=2?'束缚已用尽':'剩余 '+Math.ceil(p.sewTime)+' 秒'):'出招充能 +'+SEW.charge,x+250,y+20,19,paper,2,'left');
 }
 function rocketStatus(p){
  const x=p.i?W-453:48,y=156,r=p.rocket;
@@ -492,7 +492,8 @@ function rocketStatus(p){
  poly([x+18,y+37,x+30,y+10,x+42,y+37],'#f2c53d');
  poly([x+24,y+28,x+36,y+28,x+36,y+20,x+24,y+20],'#e2483a');
  text(p.cuffed?'被逮捕·无法出招':r?(r.dead?'火箭已摧毁':r.big?'导弹已发射':'火箭 '+r.n+'/'+QIN.count):'推进器',x+52,y+20,21,p.cuffed?'#9adcff':'#ffe078',2,'left',1);
- text(r?Math.ceil(Math.max(0,QIN.life-r.t)*10)/10+' 秒':'',x+383,y+20,25,gold,2,'right',1);
+ const remaining=r?Math.max(0,QIN.life-r.t):p.detain;
+ text(remaining>0?Math.ceil(remaining*10)/10+' 秒':'',x+383,y+20,25,gold,2,'right',1);
 }
 function sparks(x,y,color,n,style='hit',d=1){
  fx.push({x,y,color,type:style,t:0,ttl:style==='ring'?.33:.22,d});

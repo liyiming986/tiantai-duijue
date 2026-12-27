@@ -52,8 +52,9 @@ function towerRaw(p,o,m,base){
  if(m==='ram')return p.dash?.returning?50:100;
  if(m==='pulse')return 19;
  if(m==='pulseEnd')return 32;
- if(m==='bolt'&&p.signature&&o.hp<o.cap*.25)return base*2;
- if(p.pig&&isNormal(m))return base*.75;
+ // 牛奶和魔法弹共用弹道，只有凡德尔的专属强化能对残血目标翻倍。
+ if(m==='bolt'&&p.fan&&p.signature&&o.hp<o.cap*.25)return base*2;
+ if(p.pig&&isNormal(m))return p.sew||p.sewStrike?0:base*.75;
  return base;
 }
 function towerDamage(p,amount){
@@ -120,6 +121,7 @@ function towerTick(dt){
 // 场地技有独立预警和间隔，不消耗角色必杀次数。
 function towerBoss(dt){
  const [a,b]=players;
+ if(b.cuffed)return;
  b.reflect=Math.max(0,b.reflect-dt);
  if(b.warning>0){
   b.warning=Math.max(0,b.warning-dt);
@@ -131,7 +133,7 @@ function towerBoss(dt){
    case 10:if(Math.abs(a.x-b.x)>290)towerHeal(b,b.cap*.035);else towerHeal(a,15);break;
    case 6:for(const vx of [-300,300])rockets.push({owner:1,x:b.x,y:ground-200,vx,vy:-190,kind:'missile',big:true,t:0,ttl:3});break;
    case 3:b.volley=5;break;
-   case 11:if(inside&&!a.dash){a.ban=120;a.pending=false;a.action=null;a.inputs=[]};break;
+   case 11:if(inside&&!a.dash){interruptActions(a);a.ban=120}break;
    case 9:b.reflect=3;note(b,'反击 3 秒',3);break;
    case 7:if(!b.dash&&!b.pin&&!b.ban){b.face=sign(a.x-b.x)||1;mount(b)}break;
    case 4:b.form=({light:'dark',dark:'human',human:'light'})[b.form]||'light';beginYaru(b);break;

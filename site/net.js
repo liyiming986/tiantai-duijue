@@ -36,8 +36,21 @@ window.netSendKeys = function () {
 const guestKeys = new Set(keys[1]);
 const gameKeys = new Set([...valid, 'Enter', 'Space', 'Escape', 'KeyC', 'KeyQ', 'KeyP', 'KeyM', 'KeyV']);
 const physical = new Set();
+function syncGuestKeys() {
+  window.NETKEYS = new Set([...physical].map(code => aliases[code] || code));
+  window.netSendKeys();
+}
+function releaseGuestKeys() {
+  if (role !== 'guest') return;
+  physical.clear();
+  syncGuestKeys();
+}
 function routeKey(e) {
   const k = aliases[e.code] || e.code;
+  // 按下后焦点可能已移到输入框或弹窗，仍需把松键通知房主。
+  if (e.type === 'keyup' && role === 'guest' && physical.delete(e.code)) {
+    syncGuestKeys();return;
+  }
   if ($('guide').open || $('modePicker').open || e.target.tagName==='INPUT'||phase==='adventure') return;
   if (phase==='home'&&(k==='KeyH'||e.target.closest?.('#guideEntry')))return;
   if (role === 'viewer' && !['KeyM','KeyV','KeyZ','F2','Tab'].includes(k)) {
@@ -60,24 +73,17 @@ function routeKey(e) {
   e.stopImmediatePropagation();
   if (e.target.closest?.('#netpanel,#netbtn') && ['Space','Enter'].includes(k)) return;
   e.preventDefault();
-  if (!guestKeys.has(k) || e.repeat) return;
-  if (e.type === 'keydown') {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    unlock();
-    if (phase === 'select' && k === keys[1][6]) { audition(1); return; }
-    physical.add(e.code);
-  } else {
-    physical.delete(e.code);
-  }
-  window.NETKEYS = new Set([...physical].map(code => aliases[code] || code));
-  window.netSendKeys();
+  if (!guestKeys.has(k) || e.repeat || e.type !== 'keydown') return;
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  unlock();
+  if (phase === 'select' && k === keys[1][6]) { audition(1); return; }
+  physical.add(e.code);
+  syncGuestKeys();
 }
 addEventListener('keydown', routeKey, true);
 addEventListener('keyup', routeKey, true);
-addEventListener('blur', () => {
-  if (role !== 'guest') return;
-  physical.clear(); window.NETKEYS.clear(); window.netSendKeys();
-});
+addEventListener('blur', releaseGuestKeys);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseGuestKeys()});
 
 /* ── 样式 ── */
 const CSS = `
@@ -340,6 +346,7 @@ function onMessage(d) {
     case 'sel':
       if (!remote() || !d.d) break;
       if (phase !== 'select') {
+        releaseGuestKeys();
         panel.classList.remove('show'); hint.classList.remove('show');
         stopVoice(); stopBgm(); paused = false;
       }
@@ -356,6 +363,7 @@ function onMessage(d) {
       break;
     case 'selend':
       if (!remote() || phase !== 'select') break;
+      releaseGuestKeys();
       teamDraft = null;
       window.NETLAST = d.d || null;
       if (window.NETLAST) netApply(window.NETLAST);
@@ -363,7 +371,7 @@ function onMessage(d) {
       sync();
       break;
     case 'home':
-      if (remote()) { roomArena=d.arena===1?1:0; _setup(true); window.NETLAST = null; sync(); }
+      if (remote()) { releaseGuestKeys();roomArena=d.arena===1?1:0; _setup(true); window.NETLAST = null; sync(); }
       break;
   }
 }
@@ -439,6 +447,7 @@ window.setup = function (home, next) {
 /* ── 客机：接收开局 ── */
 function applyMatch(d) {
   if (!d || !d.picks) return;
+  releaseGuestKeys();
   hint.classList.remove('show');
   if (!(typeof loaded !== 'undefined' && loaded)) { pendingMatch = d; return; }
   window.NETLAST = null;
@@ -457,7 +466,6 @@ function applyMatch(d) {
   if(Q?.fight&&d.initial){window.NETLAST=d.initial;netApply(d.initial,1)}
   if (d.score) score = d.score.slice();
   if (d.round) round = d.round;
-  physical.clear(); window.NETKEYS.clear(); lastKeyStr = '';
   sync();
 }
 setInterval(() => {

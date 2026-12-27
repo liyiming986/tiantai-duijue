@@ -24,6 +24,75 @@ function checks(){
   }
   if(limit<Infinity){b.power=b.cost;requestSpecial(b);assert.ok(!b.pending)}
  }
+ // 已发射的火箭、追踪导弹仍可命中。
+ {
+  const [a,b]=fight(40,6);
+  fire(b);fireQinRocket(b);fireBigMissile(b);endQin(b);
+  assert.equal(rockets.length,2);
+  for(const r of rockets){r.x=a.x;r.y=ground-150}
+  rocketTick(step);
+  assert.ok(b.cuffed&&a.hp<a.cap);assert.equal(rockets.length,0);
+ }
+ // 无在途弹药时，拘留期间双方都不能出招，首领独立计时器也不能发射导弹。
+ {
+  const [a,b]=fight(40,6);
+  a.x=600;b.x=800;
+  for(const p of players){fire(p);endQin(p)}
+  b.nextSkill=.05;
+  for(let i=0;i<359;i++){
+   pressKey('KeyJ');pressKey('KeyK');pressKey('KeyL');update(step);
+   assert.ok(players.every(p=>p.cuffed&&!p.pending&&!p.action&&p.hp===p.cap));
+   assert.equal(rockets.length,0);
+  }
+  assert.equal(b.nextSkill,.05);
+ }
+ // 拘留打断已经开始的预警，获释后必须重新预警。
+ {
+  const [a,b]=fight(40,6);
+  fire(b);
+  b.warning=step;b.rocket.t=QIN.life;b.rocket.dead=true;
+  statusStep(b);
+  assert.ok(b.cuffed);
+  assert.equal(b.warning,0);
+  assert.equal(rockets.length,0);
+  const hp=a.hp;
+  for(let j=0;j<359;j++){towerTick(step);rocketTick(step)}
+  assert.ok(b.cuffed);assert.equal(a.hp,hp);assert.equal(b.warning,0);
+  assert.equal(rockets.length,0);
+  for(let j=0;j<3;j++)towerTick(step);
+  assert.ok(!b.cuffed&&b.warning>1.5);assert.equal(rockets.length,0);
+  for(let j=0;j<195;j++)towerTick(step);
+  assert.equal(rockets.length,2);
+ }
+ {
+  const [a]=fight(1,6);
+  a.signature=1;fire(a);fireBigMissile(a);endQin(a);
+  assert.ok(!a.cuffed);assert.equal(rockets.length,1);
+ }
+ // 充能和普攻伤害互斥，玩家与百层首领遵循同一规则。
+ for(const floor of [1,100]){
+  fight(floor,floor===1?8:0);
+  const p=players[Number(floor===100)],o=players[1-p.i];
+  fire(p);
+  const hp=o.hp;
+  if(p.i)aiTap=[4];else pressKey('KeyJ');
+  advance(p,o,step);
+  assert.equal(p.sew.chg,6);
+  for(const m of ['punch','hook','kick','air'])strike(p,o,m,p.face);
+  assert.equal(o.hp,hp);
+  p.pins=2;sewCharge(p);assert.equal(p.sew.chg,6);
+  p.sewTime=step;towerTick(step);
+  strike(p,o,'punch',p.face);assert.equal(o.hp,hp);
+  p.action=null;p.confirm=false;endChain(p);
+  if(p.i)aiTap=[5];else pressKey('KeyK');
+  advance(p,o,step);strike(p,o,'kick',p.face);assert.ok(o.hp<hp);
+ }
+ for(const hero of [8,3]){
+  const [a,b]=fight(1,hero);
+  a.signature=1;b.hp=40;
+  strike(a,b,'bolt',a.face);
+  assert.equal(40-b.hp,hero===8?7:14);
+ }
  for(let id=0;id<12;id++){
   const [a,b]=fight(51,id);a.hp=180;b.x=a.x+250;
   fire(a);
